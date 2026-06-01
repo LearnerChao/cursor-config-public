@@ -1,0 +1,4 @@
+interface:
+  display_name: "HTML to Google DOCX"
+  short_description: "Convert HTML reports into Docs-ready DOCX."
+  default_prompt: "Use $html-to-google-docx to convert this document-shaped HTML into a Google Docs-ready DOCX with close visual parity."
