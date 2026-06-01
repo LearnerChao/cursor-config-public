@@ -27,6 +27,20 @@ ide_home() {
   esac
 }
 
+# Where each IDE discovers user-level skills. Codex (as of the Agent Skills
+# rollout) reads personal skills from the shared ~/.agents/skills location;
+# ~/.codex/skills is deprecated and, if also present, causes skills to appear
+# twice in selectors. Other IDEs keep their own per-IDE skills directory.
+ide_skills_dir() {
+  case "$1" in
+    cursor) echo "$HOME/.cursor/skills" ;;
+    claude) echo "$HOME/.claude/skills" ;;
+    codex)  echo "$HOME/.agents/skills" ;;
+    gemini) echo "$HOME/.gemini/skills" ;;
+    *)      echo "" ;;
+  esac
+}
+
 ide_detected() {
   local home
   home="$(ide_home "$1")"
@@ -342,6 +356,19 @@ write_global_rules_file() {
   fi
 }
 
+# Codex moved user skills to ~/.agents/skills; a stale ~/.codex/skills symlink
+# pointing at this repo would make every skill show up twice. Remove only our
+# own symlink — never a real directory or a symlink owned by something else.
+migrate_legacy_codex_skills() {
+  local ide="$1"
+  [ "$ide" = "codex" ] || return 0
+  local legacy="$HOME/.codex/skills"
+  if [ -L "$legacy" ] && [ "$(readlink "$legacy")" = "$REPO_DIR/skills" ]; then
+    rm "$legacy"
+    echo "  MIGRATED: removed deprecated $legacy (skills now at $(ide_skills_dir "$ide"))"
+  fi
+}
+
 install_for_ide() {
   local ide="$1"
   local home
@@ -351,7 +378,8 @@ install_for_ide() {
   echo
   echo "--- $name ($home) ---"
 
-  link_path "$REPO_DIR/skills" "$home/skills"
+  migrate_legacy_codex_skills "$ide"
+  link_path "$REPO_DIR/skills" "$(ide_skills_dir "$ide")"
 
   if ide_has_agents_dir "$ide"; then
     link_path "$REPO_DIR/agents" "$home/agents"

@@ -90,12 +90,14 @@ The thoughts journal path is configured by `journal-config.local.mdc`, which is 
 
 | Item | Cursor | Claude Code | Codex CLI | Gemini CLI |
 |---|---|---|---|---|
-| Skills | symlink `~/.cursor/skills` | symlink `~/.claude/skills` | symlink `~/.codex/skills` | symlink `~/.gemini/skills` |
+| Skills | symlink `~/.cursor/skills` | symlink `~/.claude/skills` | symlink `~/.agents/skills` | symlink `~/.gemini/skills` |
 | Agents | symlink `~/.cursor/agents` | symlink `~/.claude/agents` | (n/a) | (n/a) |
 | Rules dir | symlink `~/.cursor/rules` | symlink `~/.claude/rules` | (n/a) | (n/a) |
 | Always-applied rules | (loaded from rules dir) | also embedded in `~/.claude/CLAUDE.md` | embedded in `~/.codex/AGENTS.md` | embedded in `~/.gemini/GEMINI.md` |
 
 For IDEs that use a single rules file, the install script writes a managed section bracketed by `<!-- BEGIN agent-config-public -->` / `<!-- END agent-config-public -->`. Existing user content in those files is preserved; re-running the installer updates only the marked section.
+
+**Codex skills location:** Codex now reads user skills from the shared `~/.agents/skills` directory (part of the cross-tool [Agent Skills](https://agentskills.io/) standard); the older `~/.codex/skills` path is deprecated. The installer links skills into `~/.agents/skills` and, if it finds a stale `~/.codex/skills` symlink it created on a previous run, removes it so skills don't appear twice in Codex's selector. A real `~/.codex/skills` directory you created yourself is left untouched. Codex's own bundled `.system` skills are unaffected. Gemini CLI also supports `~/.agents/skills` as an alias, but since `~/.gemini/skills` remains fully supported the installer keeps Gemini on its own directory.
 
 ## Journal System
 

@@ -24,8 +24,8 @@ Check which AI coding IDEs are installed by looking for their home directories. 
 |---|---|---|---|---|
 | Cursor | `~/.cursor/` | `skills/` | `agents/` | `rules/*.mdc` |
 | Claude Code | `~/.claude/` | `skills/` | `agents/` | `rules/` + `CLAUDE.md` |
-| Codex CLI | `~/.codex/` | `skills/` | (n/a) | `AGENTS.md` |
-| Gemini CLI | `~/.gemini/` | `skills/` | (n/a) | `GEMINI.md` |
+| Codex CLI | `~/.codex/` | `~/.agents/skills/` (legacy: `~/.codex/skills/`) | (n/a) | `AGENTS.md` |
+| Gemini CLI | `~/.gemini/` | `skills/` (alias: `~/.agents/skills/`) | (n/a) | `GEMINI.md` |
 
 If only one IDE is installed, focus the audit there. If multiple are installed, audit each in turn but flag duplicates and divergences (a skill in only some IDEs, a rule that exists only in `~/.cursor/rules/` but should be in the global rules file too, etc.).
 
@@ -34,7 +34,7 @@ If only one IDE is installed, focus the audit there. If multiple are installed, 
 Launch parallel explore agents to collect:
 
 **Skills inventory** — Read every `SKILL.md` in:
-- `~/.cursor/skills/`, `~/.claude/skills/`, `~/.codex/skills/`, `~/.gemini/skills/` (whichever exist; many will be symlinks pointing at the same source)
+- `~/.cursor/skills/`, `~/.claude/skills/`, `~/.gemini/skills/`, and `~/.agents/skills/` (the shared cross-tool location Codex reads from; `~/.codex/skills/` is the deprecated legacy path — check it too in case an old install left skills there). Many will be symlinks pointing at the same source.
 - `.cursor/skills/` or `.claude/skills/` in any workspace repos (project-level skills)
 
 For each: name, description, line count, supporting files. De-duplicate by following symlinks to the canonical source.

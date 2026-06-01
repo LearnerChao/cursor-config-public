@@ -4,3 +4,7 @@
 *~
 
 rules/*.local.mdc
+
+# Codex auto-populates its bundled system skills into the linked skills dir
+# (~/.agents/skills/.system, ~/.codex/skills/.system). Machine-managed; not ours.
+skills/.system/
