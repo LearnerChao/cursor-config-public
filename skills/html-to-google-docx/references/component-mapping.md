@@ -12,7 +12,7 @@ Use semantic mapping rather than literal CSS conversion. Google Docs imports DOC
 | `.callout.warn` | Amber callout | Use for cautions and caveats. |
 | `.callout.bad` | Red callout | Use for risks and blockers. |
 | `.grid.two` | Two-column table | Render each `.card` as one cell. |
-| `.grid.three` | Three-column table if content is short; otherwise two columns | Editable Docs can become cramped with three long-card columns. |
+| `.grid.three` | Three-column table | Preserve the source grid by default; collapse only when the caller opts into fit mode. |
 | `.card` | Bordered, padded table cell | Avoid nested floating boxes; Google Docs handles tables better. |
 | `.badge.*` | Small bold run, bracketed if needed | Inline background shading is inconsistent after Docs import, so prefer colored text plus compact label. |
 | `.formula` | Dark monospace table cell | Preserve line breaks and code spans. |
@@ -22,6 +22,9 @@ Use semantic mapping rather than literal CSS conversion. Google Docs imports DOC
 ## Quality Checks
 
 - Check that grids do not overflow the page.
+- Detect grid dimensions from inline `grid-template-columns`, embedded base CSS rules, and class-name fallbacks such as `two`, `three`, or `cols-3`.
+- Ignore responsive `@media` overrides when choosing the canonical DOCX grid; those rules usually describe narrow/mobile browser layouts, not the document's intended page layout.
+- Preserve detected source grid columns by default. Collapse to fewer columns only when the user prefers readability over visual parity.
 - Check that partial final grid rows are merged or otherwise balanced; never leave an empty visible cell just to complete a rectangular table.
 - Check that long table columns are wide enough for wrapped text.
 - Check that card headings do not collide with badge labels.

@@ -23,7 +23,7 @@ This skill is for document-shaped HTML, not arbitrary web apps. It works best fo
    python scripts/html_to_google_docx.py input.html output.docx
    ```
 
-   In Codex desktop, call `load_workspace_dependencies` first and use the returned Python runtime if system Python lacks `python-docx` or `lxml`.
+   In Codex desktop, call `load_workspace_dependencies` first and use the returned Python runtime if system Python lacks `python-docx` or `lxml`. By default, the renderer preserves detected source grid dimensions from inline/base CSS or semantic class names, ignoring narrow-screen `@media` overrides.
 
 3. Review the generated DOCX.
    - If the Documents skill is available, render the DOCX to PNGs and visually inspect it.
@@ -63,22 +63,22 @@ Read `references/component-mapping.md` before changing the renderer or when diag
 
 ## Commands
 
-Basic:
+Basic, preserving source grid dimensions:
 
 ```bash
 python scripts/html_to_google_docx.py report.html report.docx
 ```
 
-Preserve three-column grids when possible:
+Preserve source grids explicitly:
 
 ```bash
-python scripts/html_to_google_docx.py report.html report.docx --max-grid-columns 3
+python scripts/html_to_google_docx.py report.html report.docx --grid-mode preserve
 ```
 
-Collapse wide grids to two columns for readability:
+Collapse wide grids to two columns only when the user prefers readability over visual parity:
 
 ```bash
-python scripts/html_to_google_docx.py report.html report.docx --max-grid-columns 2
+python scripts/html_to_google_docx.py report.html report.docx --grid-mode fit --max-grid-columns 2
 ```
 
 Use a custom title:

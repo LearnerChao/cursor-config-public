@@ -11,7 +11,7 @@ import argparse
 import math
 import re
 from pathlib import Path
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, FrozenSet, Iterable, List, Optional, Sequence, Tuple
 
 from docx import Document
 from docx.document import Document as DocumentType
@@ -107,6 +107,115 @@ def iter_element_children(el) -> Iterable:
 def first_element(root, selector: str):
     found = root.cssselect(selector) if hasattr(root, "cssselect") else []
     return found[0] if found else None
+
+
+def parse_grid_template_columns(value: str) -> Optional[int]:
+    repeat = re.search(r"repeat\s*\(\s*(\d+)\s*,", value, flags=re.I)
+    if repeat:
+        columns = int(repeat.group(1))
+        return columns if columns > 0 else None
+    tracks = []
+    depth = 0
+    current = []
+    for char in value.strip():
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+        if char.isspace() and depth == 0:
+            if current:
+                tracks.append("".join(current))
+                current = []
+        else:
+            current.append(char)
+    if current:
+        tracks.append("".join(current))
+    tracks = [track for track in tracks if track and track.lower() != "none"]
+    return len(tracks) or None
+
+
+def strip_css_comments(css: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def strip_block_at_rules(css: str) -> str:
+    """Remove nested at-rules like @media so desktop/base layout wins."""
+    result = []
+    index = 0
+    for match in re.finditer(r"@[A-Za-z-]+\b", css):
+        if match.start() < index:
+            continue
+        brace = css.find("{", match.end())
+        semicolon = css.find(";", match.end())
+        if brace == -1 or (semicolon != -1 and semicolon < brace):
+            continue
+        result.append(css[index : match.start()])
+        depth = 0
+        cursor = brace
+        while cursor < len(css):
+            if css[cursor] == "{":
+                depth += 1
+            elif css[cursor] == "}":
+                depth -= 1
+                if depth == 0:
+                    cursor += 1
+                    break
+            cursor += 1
+        index = cursor
+    result.append(css[index:])
+    return "".join(result)
+
+
+def selector_target_classes(selector: str) -> FrozenSet[str]:
+    parts = [part for part in re.split(r"\s+|>|\+|~", selector.strip()) if part]
+    for part in reversed(parts):
+        classes = frozenset(re.findall(r"\.([A-Za-z0-9_-]+)", part))
+        if classes:
+            return classes
+    return frozenset()
+
+
+def extract_grid_columns_from_style(value: Optional[str]) -> Optional[int]:
+    if not value:
+        return None
+    match = re.search(r"grid-template-columns\s*:\s*([^;]+)", value, flags=re.I)
+    if not match:
+        return None
+    return parse_grid_template_columns(match.group(1))
+
+
+def extract_css_grid_columns(root) -> Dict[FrozenSet[str], int]:
+    grid_columns: Dict[FrozenSet[str], int] = {}
+    for style in root.xpath(".//style"):
+        css = strip_block_at_rules(strip_css_comments(style.text or ""))
+        for match in re.finditer(r"([^{}]+)\{([^{}]+)\}", css, flags=re.S):
+            columns = extract_grid_columns_from_style(match.group(2))
+            if not columns:
+                continue
+            selectors = match.group(1).split(",")
+            for selector in selectors:
+                classes = selector_target_classes(selector)
+                if classes:
+                    grid_columns[classes] = columns
+    return grid_columns
+
+
+def class_grid_columns(classes: Sequence[str]) -> Optional[int]:
+    words = {
+        "one": 1,
+        "single": 1,
+        "two": 2,
+        "three": 3,
+        "four": 4,
+    }
+    for name, columns in words.items():
+        if name in classes:
+            return columns
+    for name in classes:
+        match = re.fullmatch(r"(?:cols?|columns?)-(\d+)", name)
+        if match:
+            return int(match.group(1))
+    return None
 
 
 def set_cell_shading(cell, fill: str) -> None:
@@ -359,8 +468,16 @@ def usable_width_inches(doc: DocumentType) -> float:
 
 
 class Renderer:
-    def __init__(self, doc: DocumentType, max_grid_columns: int = 3):
+    def __init__(
+        self,
+        doc: DocumentType,
+        css_grid_columns: Optional[Dict[FrozenSet[str], int]] = None,
+        grid_mode: str = "preserve",
+        max_grid_columns: int = 3,
+    ):
         self.doc = doc
+        self.css_grid_columns = css_grid_columns or {}
+        self.grid_mode = grid_mode
         self.max_grid_columns = max(1, min(max_grid_columns, 3))
 
     def render(self, root) -> None:
@@ -538,13 +655,11 @@ class Renderer:
         if not cards:
             self.render_children(parent, el)
             return
-        cols = 1
-        classes = class_list(el)
-        if "three" in classes:
-            cols = 3
-        elif "two" in classes:
-            cols = 2
-        cols = min(cols, self.max_grid_columns, len(cards))
+        source_cols = self.detect_grid_columns(el) or 1
+        if self.grid_mode == "fit":
+            cols = min(source_cols, self.max_grid_columns, len(cards))
+        else:
+            cols = min(source_cols, len(cards))
         rows = int(math.ceil(len(cards) / cols))
         table = parent.add_table(rows=rows, cols=cols)
         table.alignment = WD_TABLE_ALIGNMENT.LEFT
@@ -572,8 +687,24 @@ class Renderer:
                         set_cell_margins(cell, 120, 120, 120, 120)
                         cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
                         remove_empty_initial_paragraph(cell)
-                    self.render_card_content(cell, row_cards[col_idx], compact=(cols == 3))
+                    self.render_card_content(cell, row_cards[col_idx], compact=(cols >= 3))
         self.add_spacer(parent, 8)
+
+    def detect_grid_columns(self, el) -> Optional[int]:
+        inline_columns = extract_grid_columns_from_style(el.get("style"))
+        if inline_columns:
+            return inline_columns
+        class_names = class_list(el)
+        classes = frozenset(class_names)
+        matches = [
+            (selector_classes, columns)
+            for selector_classes, columns in self.css_grid_columns.items()
+            if selector_classes.issubset(classes)
+        ]
+        if matches:
+            matches.sort(key=lambda item: len(item[0]), reverse=True)
+            return matches[0][1]
+        return class_grid_columns(class_names)
 
     def render_standalone_card(self, parent, el) -> None:
         table = parent.add_table(rows=1, cols=1)
@@ -705,7 +836,14 @@ def derive_title(root, explicit: Optional[str]) -> str:
     return "Converted HTML Document"
 
 
-def convert(input_html: Path, output_docx: Path, title: Optional[str], max_grid_columns: int, margin: float) -> None:
+def convert(
+    input_html: Path,
+    output_docx: Path,
+    title: Optional[str],
+    grid_mode: str,
+    max_grid_columns: int,
+    margin: float,
+) -> None:
     root = parse_html(input_html)
     doc = Document()
     configure_document(doc, margin)
@@ -713,7 +851,12 @@ def convert(input_html: Path, output_docx: Path, title: Optional[str], max_grid_
     core.title = derive_title(root, title)
     core.subject = "Google Docs-ready HTML conversion"
     core.creator = "html-to-google-docx"
-    Renderer(doc, max_grid_columns=max_grid_columns).render(root)
+    Renderer(
+        doc,
+        css_grid_columns=extract_css_grid_columns(root),
+        grid_mode=grid_mode,
+        max_grid_columns=max_grid_columns,
+    ).render(root)
     output_docx.parent.mkdir(parents=True, exist_ok=True)
     doc.save(output_docx)
 
@@ -723,10 +866,16 @@ def main() -> None:
     parser.add_argument("input_html", type=Path)
     parser.add_argument("output_docx", type=Path)
     parser.add_argument("--title", default=None)
+    parser.add_argument(
+        "--grid-mode",
+        choices=["preserve", "fit"],
+        default="preserve",
+        help="preserve keeps detected source grid columns; fit may collapse grids to --max-grid-columns.",
+    )
     parser.add_argument("--max-grid-columns", type=int, default=3, choices=[1, 2, 3])
     parser.add_argument("--margin", type=float, default=0.65, help="Left/right margin in inches.")
     args = parser.parse_args()
-    convert(args.input_html, args.output_docx, args.title, args.max_grid_columns, args.margin)
+    convert(args.input_html, args.output_docx, args.title, args.grid_mode, args.max_grid_columns, args.margin)
 
 
 if __name__ == "__main__":
