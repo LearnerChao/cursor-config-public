@@ -1,6 +1,6 @@
 ---
 name: voice-match
-description: Rewrites a draft (LLM output, email reply, doc paragraph, Slack message, PR comment, agent prompt) into the user's personal voice using a distilled voice profile grounded in their own Slack messages, Google Docs, doc comments, meeting transcripts, sent email, and Cursor agent prompts. Also produces a one-shot speaking style and clarity report from meeting transcripts. Use when the user says "voice this", "in my voice", "match my voice", "humanize this draft", "make this sound like me", "ghostwrite", "voice-match", or asks to analyze their own speaking style or communication clarity from meeting transcripts.
+description: Rewrites a draft (LLM output, email reply, doc paragraph, Slack message, PR comment, agent prompt) into the user's personal voice using a distilled voice profile grounded in their own Slack messages, Google Docs, doc comments, meeting transcripts, sent email, and AI coding-agent prompts (e.g. Cursor). Also produces a one-shot speaking style and clarity report from meeting transcripts. Use when the user says "voice this", "in my voice", "match my voice", "humanize this draft", "make this sound like me", "ghostwrite", "voice-match", or asks to analyze their own speaking style or communication clarity from meeting transcripts.
 disable-model-invocation: true
 ---
 
