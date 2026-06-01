@@ -22,6 +22,7 @@ Use semantic mapping rather than literal CSS conversion. Google Docs imports DOC
 ## Quality Checks
 
 - Check that grids do not overflow the page.
+- Check that partial final grid rows are merged or otherwise balanced; never leave an empty visible cell just to complete a rectangular table.
 - Check that long table columns are wide enough for wrapped text.
 - Check that card headings do not collide with badge labels.
 - Check that formula blocks preserve line breaks.

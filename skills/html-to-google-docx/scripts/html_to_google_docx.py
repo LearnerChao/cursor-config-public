@@ -553,6 +553,8 @@ class Renderer:
         set_table_width(table, width)
         col_width = width / cols
         for row_idx in range(rows):
+            row_cards = cards[row_idx * cols : min((row_idx + 1) * cols, len(cards))]
+            trailing_span_start = len(row_cards) - 1 if len(row_cards) < cols else None
             for col_idx in range(cols):
                 cell = table.cell(row_idx, col_idx)
                 set_cell_width(cell, col_width)
@@ -561,12 +563,16 @@ class Renderer:
                 set_cell_margins(cell, 120, 120, 120, 120)
                 cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
                 remove_empty_initial_paragraph(cell)
-                idx = row_idx * cols + col_idx
-                if idx < len(cards):
-                    self.render_card_content(cell, cards[idx], compact=(cols == 3))
-                else:
-                    p = cell.add_paragraph()
-                    p.paragraph_format.space_after = Pt(0)
+                if col_idx < len(row_cards):
+                    if trailing_span_start is not None and col_idx == trailing_span_start:
+                        cell = cell.merge(table.cell(row_idx, cols - 1))
+                        set_cell_width(cell, col_width * (cols - col_idx))
+                        set_cell_shading(cell, PANEL)
+                        set_cell_borders(cell)
+                        set_cell_margins(cell, 120, 120, 120, 120)
+                        cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
+                        remove_empty_initial_paragraph(cell)
+                    self.render_card_content(cell, row_cards[col_idx], compact=(cols == 3))
         self.add_spacer(parent, 8)
 
     def render_standalone_card(self, parent, el) -> None:
